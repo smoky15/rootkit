@@ -118,10 +118,16 @@ else
 	echo "[i] modinfo tidak ada — vermagic dilewati"
 fi
 
-# ----------------6. unload lama (hindari "File exists") ----------------
-# kill -s 62 dulu: bila modul tersembunyi (tak terlihat di /proc/modules),
-# sinyal menampilkannya kembali agar rmmod bisa menemukannya.
-kill -s 62 1 2>/dev/null || true
+# ----------------6. unload lama (hindari "File exists"/duplikat) ----------------
+# Modul bisa sedang TERSEMBUNYI (stealth) -> tak terlihat di /proc/modules
+# -> rmmod dilewati diam-diam -> insmod kedua DITOLAK kernel
+#    (pesan membingungkan: "Invalid parameters" / "module is already loaded").
+# Tampilkan dulu: modern via CLI (interface /proc/rkit), legacy via sinyal62.
+if [ -r /proc/rkit ]; then
+	"$ROOT/control/cli/rkit" unhide mod >/dev/null 2>&1 || true
+else
+	kill -s 62 1 2>/dev/null || true
+fi
 for m in rkit4x rkit rkit6x; do
 	if grep -q "^$m " /proc/modules 2>/dev/null; then
 		if rmmod "$m" 2>/tmp/rkit-rmmod.log; then
