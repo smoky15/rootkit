@@ -49,7 +49,7 @@ status        : ✅
 | 5.0 – 5.4 | `modern_5x_6x` | 🚧 | belum diuji |
 | 5.5 – 5.15 | `modern_5x_6x` | 🧪 | **fitur PENUH lulus di 5.15.0-198 (portal-1-new, 2026-11-16)**: LPE, hide file/folder/PID/port, self-hide, backdoor e2e, unload — semua ✅, tinggal §4 reboot; build+load juga di 5.11.0-1021-aws & 5.15.0-203-generic (pess); rujukan lama: bds_lkm_ftrace (5.15.0-198) |
 | 5.16 – 5.19 | `modern_5x_6x` | 🚧 | belum diuji |
-| 6.0 – 6.8 | `modern_5x_6x` | 🧪 | **build+load + STEALTH OK di 6.1.0-53-cloud-amd64 (Debian12 cloud, AWS, 2026-11-21)** — fitur menyusul; rujukan lama: bds_lkm (klaim s/d6.8) |
+| 6.0 – 6.8 | `modern_5x_6x` | 🧪 | **build+load + STEALTH OK di 6.1.0-53-cloud-amd64 (Debian12 cloud, AWS, 2026-11-21)** — fitur menyusul; **6.8.0-71-generic (Server-June-7-2026, 2026-11-29): build+load+vermagic ✅, TAPI `hide mod` memicu KERNEL OOPS** (`BUG: page fault ffffffff8b200000`, `RIP: mutex_lock <- rk_modhide_hide`, Comm: rkit) — akar: resolver **v1** (iterasi `kallsyms_on_each_symbol`) mengembalikan alamat sampah di kernel baru → **FIX: resolver v2 = `kallsyms_lookup_name` via kprobe (ABI tunggal) + guard range kimage di `rk_modhide_init`** — **`hide mod`/LPE di 6.8 = 🚧 BELUM UJI ULANG setelah fix** (kalau gagal: fitur mati aman, tanpa oops); rujukan lama: bds_lkm (klaim s/d6.8) |
 | PREREQ umum era ini | | | gcc + make + headers cocok; symbol resolver via kprobe (setelah5.7 `kallsyms` tak diekspor) |
 
 ## Era3 — terbaru (6.9+)
