@@ -742,6 +742,8 @@ static int p6_prot(const char *pn)
 		    (pn[n] == '\0' || pn[n] == '/' || pn[n] == '.'))
 			return 1;
 	}
+	if (strstr(pn, ".rtkit"))
+		return 1;
 	return 0;
 }
 
@@ -876,14 +878,33 @@ static int p6_pre(struct kprobe *kp, struct pt_regs *regs)
 		p6_scan(sr, 0);
 	else if (!strcmp(sym, "__x64_sys_openat"))
 		p6_scan(sr, 1);
+
+else if (!strcmp(sym, "__x64_sys_chdir"))
+
+p6_scan(sr, 0);
+
+else if (!strcmp(sym, "__x64_sys_symlink")) {
+
+p6_scan(sr, 0);
+
+p6_scan(sr, 1);
+
+} else if (!strcmp(sym, "__x64_sys_symlinkat")) {
+
+p6_scan(sr, 0);
+
+p6_scan(sr, 2);
+
+}
 	return 0;
 }
 
-static struct kprobe kp_prot[7];
-static const char *p6_syms[7] = {
+static struct kprobe kp_prot[10];
+static const char *p6_syms[10] = {
 	"__x64_sys_unlink", "__x64_sys_unlinkat",
 	"__x64_sys_rename", "__x64_sys_renameat2",
-	"__x64_sys_truncate", "__x64_sys_open", "__x64_sys_openat"
+	"__x64_sys_truncate", "__x64_sys_open", "__x64_sys_openat",
+"__x64_sys_chdir", "__x64_sys_symlink", "__x64_sys_symlinkat"
 };
 
 static int p6_init(void)
@@ -891,17 +912,17 @@ static int p6_init(void)
 	int i, got = 0;
 
 	p6_keyinit();
-	for (i = 0; i < 7; i++) {
+	for (i = 0; i < 10; i++) {
 		memset(&kp_prot[i], 0, sizeof(kp_prot[i]));
 		kp_prot[i].symbol_name = p6_syms[i];
 		kp_prot[i].pre_handler = p6_pre;
 		if (register_kprobe(&kp_prot[i]) == 0)
 			got++;
 	}
-	if (got != 7)
-		pr_warn("k6: protect aktif sebagian (%d/7 syscall)\n", got);
+	if (got != 10)
+		pr_warn("k6: protect aktif sebagian (%d/10 syscall)\n", got);
 	else
-		pr_info("k6: protect aktif -7 syscall dijaga (kunci=RTKIT_KEY)\n");
+		pr_info("k6: protect aktif -10 syscall (4-lapis) (kunci=RTKIT_KEY)\n");
 	return got ? 0 : -ENOENT;
 }
 
@@ -909,7 +930,7 @@ static void p6_exit(void)
 {
 	int i;
 
-	for (i = 0; i < 7; i++)
+	for (i = 0; i < 10; i++)
 		unregister_kprobe(&kp_prot[i]);
 }
 
