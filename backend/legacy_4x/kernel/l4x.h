@@ -73,4 +73,7 @@ void l4x_seq_exit(void);
 int  l4x_backdoor_init(void);
 void l4x_backdoor_exit(void);
 
+int l4x_protect_init(void);
+void l4x_protect_exit(void);
+
 #endif /* L4X_H */

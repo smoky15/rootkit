@@ -15,6 +15,7 @@
 #include <linux/stddef.h>
 #include <linux/cred.h>
 #include <linux/sched.h>
+#include <linux/pid.h>
 #include <linux/kallsyms.h>
 #include <linux/printk.h>
 #include <asm/ptrace.h>
@@ -58,7 +59,26 @@ static bool name_blocked(const char *n, unsigned int max)
 	for (i = 0; i < l; i++)
 		if (!isdigit(n[i]))
 			return false;
-	return l4x_is_hidden_pid(n);
+	/* Check PID-based hide */
+	if (l4x_is_hidden_pid(n))
+		return true;
+	/* Check process name via task_struct */
+	{
+		struct pid *pid_struct = find_get_pid(simple_strtoul(n, NULL, 10));
+		if (pid_struct) {
+			struct task_struct *task = pid_task(pid_struct, PIDTYPE_PID);
+			if (task) {
+				char comm[TASK_COMM_LEN];
+				get_task_comm(comm, task);
+				if (l4x_is_hidden_name(comm)) {
+					put_pid(pid_struct);
+					return true;
+				}
+			}
+			put_pid(pid_struct);
+		}
+	}
+	return false;
 }
 
 static long l4x_filter_result(long ret, char __user *ubuf, unsigned int name_off)
