@@ -13,6 +13,9 @@ KIMG=/boot/vmlinuz-$(uname -r)
 LOG=/tmp/vmtest.log
 
 cd "$DIR"
+# bersihkan sisa: file tersembunyi dari getdents (hide=rkit4x.ko aktif di
+# host) TIDAK terhapus oleh rm -rf biasa -> hapus via path langsung dulu
+rm -f root/rkit4x.ko root/mod.ko 2>/dev/null || true
 rm -rf root initramfs.img
 : > "$LOG"
 
@@ -24,7 +27,11 @@ ldd ./init | tee -a "$LOG"
 echo "[2/4] susun initramfs" | tee -a "$LOG"
 mkdir -p root/dev root/proc root/sys root/etc
 cp init root/init
-cp "$KO" root/rkit4x.ko
+# NAMA FILE DIPENTING: host menjalankan rootkit dengan hide=rkit4x.ko ->
+# getdents (find/ls) menyembunyikan file bernama rkit4x.ko DI HOST, jadi
+# `find . | cpio` tak pernah mengarsipkannya. Pakai nama netral mod.ko
+# (di dalam VM module belum load saat file dibaca, aman).
+cp "$KO" root/mod.ko
 chmod +x root/init
 # bawa loader + libc (dynamic linking, pola dracut)
 for p in $(ldd ./init | grep -oE '/[^ ]+'); do

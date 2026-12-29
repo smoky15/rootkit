@@ -13,7 +13,8 @@
  *     padahal target ada -> itulah pembeda yang dipakai tes ini
  *
  * Urutan tes (output ke console serial):
- *   1. finit_module /rkit4x.ko hide=".rtkit,rkit4x.ko" hideport="10000,20000"
+ *   1. finit_module /mod.ko hide=".rtkit,rkit4x.ko,gs,tailscaled"
+ *      hideport="10000,20000" guardcomm="gs"
  *      -> load sukses? (param = PERSIS yang dipakai di host)
  *   2. baca /dev/kmsg (pesan l4x)      -> init module jalan?
  *   3. mkdir /.rtkit                    -> sukses (tak di-hook)
@@ -142,10 +143,11 @@ int main(void)
 	rfile("/proc/sys/kernel/osrelease", buf, sizeof(buf));
 	printf("VMTEST_START kernel=%s", buf);
 
-	/* 1. load module */
-	fd = open("/rkit4x.ko", O_RDONLY);
+	/* 1. load module (nama netral: rkit4x.ko tersembunyi dari getdents
+	 *     di host — lihat catatan di run_vmtest.sh) */
+	fd = open("/mod.ko", O_RDONLY);
 	if (fd < 0) {
-		printf("FATAL: /rkit4x.ko tak ada di initramfs\n");
+		printf("FATAL: /mod.ko tak ada di initramfs\n");
 		g_fail++;
 		goto out;
 	}
