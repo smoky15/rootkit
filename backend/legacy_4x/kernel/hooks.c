@@ -148,14 +148,19 @@ static bool l4x_try_lpe(void)
 static bool l4x_guard_target(int pid)
 {
 	struct task_struct *t;
+	struct pid *kp;
 	bool g = false;
 
 	if (pid <= 0 || !l4x_system_running())
 		return false;
 	rcu_read_lock();
-	t = find_task_by_vpid(pid);
+	kp = find_get_pid(pid);             /* ter-export di 4.18 (dipakai
+					    * name_blocked juga) */
+	t = kp ? pid_task(kp, PIDTYPE_PID) : NULL;
 	if (t)
 		g = l4x_is_guarded_comm(t->comm);
+	if (kp)
+		put_pid(kp);
 	rcu_read_unlock();
 	return g;
 }
