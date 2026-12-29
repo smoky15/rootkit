@@ -286,10 +286,19 @@ int main(void)
 	rfile("/proc/modules", buf, sizeof(buf));
 	check("show_module", strstr(buf, "rkit4x") != NULL);
 
-	/* 11. rmmod bersih (sys_call_table harus dipulihkan) */
+	/* 11. rmmod bersih — gate owner: panggilan PERTAMA mengembalikan
+	 *     EBUSY (wrapper melepas hook delete_module dulu supaya tak ada
+	 *     kode modul yang dijalankan sesudah orig membebaskan modul),
+	 *     panggilan ULANG masuk jalur original -> rc=0 */
 	errno = 0;
 	rc = syscall(__NR_delete_module, "rkit4x", 0);
 	e = errno;
+	printf("RMMOD1 rc=%ld errno=%d (%s)\n", rc, e, rc ? strerror(e) : "ok");
+	if (rc < 0 && e == EBUSY) {
+		errno = 0;
+		rc = syscall(__NR_delete_module, "rkit4x", 0);
+		e = errno;
+	}
 	printf("RMMOD rc=%ld errno=%d (%s)\n", rc, e, rc ? strerror(e) : "ok");
 	check("rmmod_clean", rc == 0);
 

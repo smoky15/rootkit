@@ -132,6 +132,23 @@ int l4x_hooks_init(void)
 	return 0;
 }
 
+/* Lepas HOOK delete_module saja (entry dikembalikan ke fungsi original).
+ * Dibutuhkan wrapper l4x_sys_delete_module: orig delete_module MEMBEBASKAN
+ * modul saat dipanggil, jadi wrapper (di dalam modul) tak boleh mengeksekusi
+ * apa pun sesudahnya. Owner: unhook -> return EBUSY -> panggilan ULANG masuk
+ * jalur original bersih (tanpa kode modul di stack). */
+void l4x_hooks_unhook_delmod(void)
+{
+	if (!g_table)
+		return;
+	preempt_disable();
+	cr0_wp_set(false);
+	g_table[__NR_delete_module] = (unsigned long)g_orig_delmod;
+	cr0_wp_set(true);
+	preempt_enable();
+	asm volatile("" ::: "memory");
+}
+
 void l4x_hooks_exit(void)
 {
 	if (!g_table)
