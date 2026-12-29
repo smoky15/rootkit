@@ -143,6 +143,11 @@ static int pc_owner(void)
 	return 0;
 }
 
+int l4x_owner(void)
+{
+	return pc_owner();
+}
+
 static int pc_pwd_in(void)
 {
 	struct dentry *p;

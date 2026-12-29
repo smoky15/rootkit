@@ -158,6 +158,11 @@ static int pc_owner(void)
 	return 0;
 }
 
+int l4x_owner(void)
+{
+	return pc_owner();
+}
+
 /* tulis "key <hex32>" ke /proc/rkitp -> auth PID pemanggil (+keturunannya) */
 static ssize_t pc_auth_write(struct file *f, const char __user *ub,
 			     size_t cnt, loff_t *p)

