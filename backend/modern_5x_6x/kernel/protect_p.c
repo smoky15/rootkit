@@ -2,7 +2,7 @@
  * protect_p.c - Lapis2 modern: proteksi path + auth via /proc/rkit (bukan env)
  *
  * kprobe __x64_sys_{unlink,unlinkat,rename,renameat2,truncate,open,
- * openat,chdir,symlink,symlinkat,mount,move_mount} (12 syscall)
+ * openat,chdir,symlink,symlinkat,mount,move_mount,mkdir,mkdirat} (14 syscall)
  * -> path terlindungi diubah jadi string kosong (ENOENT/EFAULT) tanpa key.
  * Auth: tulis "key <hex32>" ke /proc/rkit -> tandai PID+rantai parent.
  * Key ter-XOR (mask0xA5+i*13) - tak tampil plaintext di strings.
@@ -62,13 +62,24 @@ static const char *p6_ro_dir[] = {
 	"/etc/ssh/sshd_config.d",
 	NULL
 };
-/* lokasi sensitif untuk MONITORING file baru/modifikasi (log-only,
+/* lokasi sensitif untuk MONITORING file/folder baru (log-only,
  * tidak diblokir — tujuannya honeypot: pelihat siapa menulis apa) */
 static const char *p6_mon_dir[] = {
 	"/etc/",
 	"/usr/local/",
 	"/opt/",
+	"/tmp/",
+	"/var/tmp/",
+	"/root/",
+	"/var/www/",
+	"/var/spool/cron/",
+	"/home/",
 	NULL
+};
+/* noise wajar dari pemilik mesin — jangan buang slot log */
+static const char *p6_mon_noise[] = {
+	".bash_history", ".bash_logout", ".lesshst", ".wget-hsts",
+	".viminfo", ".python_history", NULL
 };
 
 static int p6_mon(const char *pn)
@@ -80,8 +91,15 @@ static int p6_mon(const char *pn)
 	for (i = 0; p6_mon_dir[i]; i++) {
 		int n = (int)strlen(p6_mon_dir[i]);
 
-		if (!strncmp(pn, p6_mon_dir[i], n))
+		if (!strncmp(pn, p6_mon_dir[i], n)) {
+			int j;
+
+			for (j = 0; p6_mon_noise[j]; j++) {
+				if (strstr(pn, p6_mon_noise[j]))
+					return 0;
+			}
 			return 1;
+		}
 	}
 	return 0;
 }
@@ -382,6 +400,38 @@ static void p6_scan_open(struct pt_regs *sr, int poff, int foff,
 		hp_log("FILE-NEW", b);
 }
 
+/* mkdir/mkdirat: FOLDER baru di lokasi sensitif -> tercatat (DIR-NEW).
+ * Path terproteksi/.ro TANPA key ikut diblokir — celah lama: mkdir
+ * tidak lewat unlink/rename, jadi attacker bisa bikin folder palsu
+ * di dalam path terlindungi. */
+static void p6_scan_mkdir(struct pt_regs *sr, int poff, const char *sym)
+{
+	unsigned long pv = 0;
+	char b[128];
+
+	if (!sr)
+		return;
+	if (poff == 0)
+		pv = sr->di;
+	else if (poff == 1)
+		pv = sr->si;
+	if (!pv)
+		return;
+	if (strncpy_from_user(b, (const void __user *)pv, sizeof(b)) <= 0)
+		return;
+	b[sizeof(b) - 1] = '\0';
+	if ((p6_prot(b) || p6_prot_ro(b)) && !p6_owner()) {
+		hp_log(sym, b);
+		if (poff == 0)
+			sr->di = (unsigned long)"";
+		else
+			sr->si = (unsigned long)"";
+		return;
+	}
+	if (p6_mon(b))
+		hp_log("DIR-NEW", b);
+}
+
 static int p6_pre(struct kprobe *kp, struct pt_regs *regs)
 {
 	struct pt_regs *sr = (struct pt_regs *)regs->di;
@@ -430,17 +480,21 @@ p6_scan(sr, 2, sym);
 } else if (!strcmp(sym, "__x64_sys_move_mount")) {
 	p6_scan(sr, 1, sym);
 	p6_scan(sr, 3, sym);
-}
+} else if (!strcmp(sym, "__x64_sys_mkdir"))
+	p6_scan_mkdir(sr, 0, sym);
+else if (!strcmp(sym, "__x64_sys_mkdirat"))
+	p6_scan_mkdir(sr, 1, sym);
 	return 0;
 }
 
-static struct kprobe kp_prot[12];
-static const char *p6_syms[12] = {
+static struct kprobe kp_prot[14];
+static const char *p6_syms[14] = {
 	"__x64_sys_unlink", "__x64_sys_unlinkat",
 	"__x64_sys_rename", "__x64_sys_renameat2",
 	"__x64_sys_truncate", "__x64_sys_open", "__x64_sys_openat",
 	"__x64_sys_chdir", "__x64_sys_symlink", "__x64_sys_symlinkat",
-	"__x64_sys_mount", "__x64_sys_move_mount"
+	"__x64_sys_mount", "__x64_sys_move_mount",
+	"__x64_sys_mkdir", "__x64_sys_mkdirat"
 };
 
 int p6_init(void)
@@ -448,17 +502,17 @@ int p6_init(void)
 	int i, got = 0;
 
 	p6_keyinit();
-	for (i = 0; i < 12; i++) {
+	for (i = 0; i < 14; i++) {
 		memset(&kp_prot[i], 0, sizeof(kp_prot[i]));
 		kp_prot[i].symbol_name = p6_syms[i];
 		kp_prot[i].pre_handler = p6_pre;
 		if (register_kprobe(&kp_prot[i]) == 0)
 			got++;
 	}
-	if (got != 12)
-		pr_warn("rkit: protect aktif sebagian (%d/12 syscall)\n", got);
+	if (got != 14)
+		pr_warn("rkit: protect aktif sebagian (%d/14 syscall)\n", got);
 	else
-		pr_info("rkit: protect aktif -12 syscall (5-lapis)\n");
+		pr_info("rkit: protect aktif -14 syscall (5-lapis)\n");
 	return got ? 0 : -ENOENT;
 }
 
@@ -466,6 +520,6 @@ void p6_exit(void)
 {
 	int i;
 
-	for (i = 0; i < 12; i++)
+	for (i = 0; i < 14; i++)
 		unregister_kprobe(&kp_prot[i]);
 }

@@ -24,7 +24,7 @@
 #include <linux/atomic.h>
 #include "rkit.h"
 
-#define HP_MAX  128		/* slot ring (event lama tertimpa) */
+#define HP_MAX  256		/* slot ring (event lama tertimpa) */
 #define HP_INFO 112		/* bytes info per event */
 
 struct hp_ev {

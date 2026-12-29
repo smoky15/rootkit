@@ -39,7 +39,7 @@ int p6_owner(void);
 
 static struct proc_dir_entry *g_proc;
 static char g_status[768];
-static char g_hpbuf[8192];	/* buffer baca honeypot */
+static char g_hpbuf[32768];	/* buffer baca honeypot (256 event) */
 static int g_view;		/* 0=status, 1=honeypot (sekali baca) */
 
 static ssize_t rkit_read(struct file *f, char __user *ubuf,
