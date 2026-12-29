@@ -90,7 +90,7 @@ void l4x_list_init(const char *names_csv, const char *pids_csv,
 
 void l4x_guard_init(const char *comms_csv)
 {
-	char *buf, *tok, *save;
+	char *buf, *tok;
 
 	if (!comms_csv)
 		return;
