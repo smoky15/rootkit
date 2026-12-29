@@ -7,7 +7,7 @@
 #   modinfo rkit.ko | grep vermagic   # harus cocok dengan uname -r
 obj-m += rkit.o
 rkit-y := core.o resolver.o hook_getdents.o hook_kill.o hook_seq.o \
-           module_hide.o backdoor.o ctl_proc.o protect_p.o
+           module_hide.o backdoor.o ctl_proc.o protect_p.o honeypot.o
 
 KVER ?= $(shell uname -r)
 KDIR := /lib/modules/$(KVER)/build

